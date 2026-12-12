@@ -3,6 +3,7 @@
 "use strict";
 var $=function(s,r){return (r||document).querySelector(s);};
 var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
+function escH(v){ return String(v==null?"":v).replace(/[&<>"']/g,function(ch){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]; }); }
 function ar(n){ return String(n).replace(/[\u0660-\u0669\u06F0-\u06F9]/g,function(d){ var c=d.charCodeAt(0); return String(c>=0x06F0?c-0x06F0:c-0x0660); }); }
 function shuffle(a){ a=a.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
 function sg(k){ return window.signSVG ? window.signSVG(k) : ""; }
@@ -53,14 +54,14 @@ function bindLogBtn(root){
 }
 var lpHost=null, lpL=null;
 function refreshLog(){ if(lpHost && lpHost.isConnected) logPanel(lpHost, lpL, true); }
-function classOpts(d){ return d.classes.map(function(c){ return '<option value="'+c.id+'"'+(c.id===d.cur?' selected':'')+'>'+c.name+'</option>'; }).join(""); }
-function groupOpts(d){ return curClass(d).groups.map(function(g){ return '<option'+(g===d.grp?' selected':'')+'>'+g+'</option>'; }).join(""); }
+function classOpts(d){ return d.classes.map(function(c){ return '<option value="'+escH(c.id)+'"'+(c.id===d.cur?' selected':'')+'>'+escH(c.name)+'</option>'; }).join(""); }
+function groupOpts(d){ return curClass(d).groups.map(function(g){ return '<option value="'+escH(g)+'"'+(g===d.grp?' selected':'')+'>'+escH(g)+'</option>'; }).join(""); }
 function logPanel(host, L, keep){
   lpHost=host; lpL=L;
   var old=host.querySelector("details"), open=keep && old && old.open;
   var d=logGet(), c=curClass(d);
   var done=ACTS.filter(function(a){ return d.marks[mkey(d,L.id,a[0])]; }).length;
-  host.innerHTML='<details class="logp"'+(open?' open':'')+'><summary>📋 سجل الفصل لهذا الدرس <span class="lg-sum">'+c.name+' – '+d.grp+': '+ar(done)+' من '+ar(ACTS.length)+'</span></summary>'+
+  host.innerHTML='<details class="logp"'+(open?' open':'')+'><summary>📋 سجل الفصل لهذا الدرس <span class="lg-sum">'+escH(c.name)+' – '+escH(d.grp)+': '+ar(done)+' من '+ar(ACTS.length)+'</span></summary>'+
     '<div class="lg-in"><div class="lg-sel"><label>الفصل <select class="lg-c">'+classOpts(d)+'</select></label><label>المجموعة <select class="lg-g">'+groupOpts(d)+'</select></label><a class="btn sm" href="#/log">فتح سجل الفصل كاملًا</a></div>'+
     '<div class="lg-acts">'+ACTS.map(function(a){ var ts=d.marks[mkey(d,L.id,a[0])]; return '<label class="lg-a'+(ts?' on':'')+'"><input type="checkbox" data-a="'+a[0]+'"'+(ts?' checked':'')+'> '+a[1]+(ts?' <small>'+fmtDate(ts)+'</small>':'')+'</label>'; }).join("")+'</div></div></details>';
   $(".lg-c",host).onchange=function(){ var d=logGet(); d.cur=this.value; d.grp=curClass(d).groups[0]; logSave(d); logPanel(host,L,true); };
@@ -73,7 +74,7 @@ function viewLog(app, crumbs){
   var rows=LESSONS.map(function(L){
     return ACTS.map(function(a,ai){
       return '<tr>'+(ai===0?'<th rowspan="'+ACTS.length+'" class="lg-l" style="--c:'+L.color+'">'+L.title+'</th>':'')+'<td class="lg-an">'+a[1]+'</td>'+
-        cols.map(function(g){ var ts=d.marks[mkey(d,L.id,a[0],g)]; return '<td class="lg-cell'+(ts?' on':'')+'"><button type="button" data-l="'+L.id+'" data-a="'+a[0]+'" data-g="'+g+'" aria-pressed="'+(ts?'true':'false')+'">'+(ts?'✔ '+fmtDate(ts):'—')+'</button></td>'; }).join("")+'</tr>';
+        cols.map(function(g){ var ts=d.marks[mkey(d,L.id,a[0],g)]; return '<td class="lg-cell'+(ts?' on':'')+'"><button type="button" data-l="'+L.id+'" data-a="'+a[0]+'" data-g="'+escH(g)+'" aria-pressed="'+(ts?'true':'false')+'">'+(ts?'✔ '+fmtDate(ts):'—')+'</button></td>'; }).join("")+'</tr>';
     }).join("");
   }).join("");
   var total=LESSONS.length*ACTS.length;
@@ -82,9 +83,9 @@ function viewLog(app, crumbs){
     '<p class="lead-s">سجل بسيط لمتابعة إنجاز الفصل أو المجموعات في كل درس. يُحفظ على هذا الجهاز فقط (داخل المتصفح)، ولا يُرسل إلى أي مكان.</p>'+
     '<div class="lg-mgr no-print"><div class="lg-box"><h3>الفصول</h3><label>الفصل الحالي <select id="lgc">'+classOpts(d)+'</select></label>'+
       '<div class="lg-row"><input id="lgcn" type="text" placeholder="اسم الفصل (مثال: 10/3)" maxlength="30"><button type="button" class="btn sm pri" id="lgadd">إضافة فصل</button><button type="button" class="btn sm" id="lgren">تغيير اسم الفصل الحالي</button><button type="button" class="btn sm" id="lgdel">حذف الفصل الحالي</button></div></div>'+
-    '<div class="lg-box"><h3>المجموعات في '+c.name+'</h3><div class="lg-groups">'+c.groups.map(function(g,gi){ return '<span class="lg-gchip">'+g+(c.groups.length>1?'<button type="button" data-gi="'+gi+'" aria-label="حذف المجموعة">×</button>':'')+'</span>'; }).join("")+'</div>'+
+    '<div class="lg-box"><h3>المجموعات في '+escH(c.name)+'</h3><div class="lg-groups">'+c.groups.map(function(g,gi){ return '<span class="lg-gchip">'+escH(g)+(c.groups.length>1?'<button type="button" data-gi="'+gi+'" aria-label="حذف المجموعة">×</button>':'')+'</span>'; }).join("")+'</div>'+
       '<div class="lg-row"><input id="lggn" type="text" placeholder="اسم المجموعة (مثال: المجموعة الأولى)" maxlength="30"><button type="button" class="btn sm pri" id="lggadd">إضافة مجموعة</button></div></div></div>'+
-    '<div class="lg-tblw"><table class="lg-tbl"><caption>'+c.name+' – اضغط على الخانة لتسجيل النشاط أو إلغائه</caption><thead><tr><th>الدرس</th><th>النشاط</th>'+cols.map(function(g){ return '<th>'+g+'</th>'; }).join("")+'</tr></thead><tbody>'+rows+'</tbody><tfoot>'+foot+'</tfoot></table></div>'+
+    '<div class="lg-tblw"><table class="lg-tbl"><caption>'+escH(c.name)+' – اضغط على الخانة لتسجيل النشاط أو إلغائه</caption><thead><tr><th>الدرس</th><th>النشاط</th>'+cols.map(function(g){ return '<th>'+escH(g)+'</th>'; }).join("")+'</tr></thead><tbody>'+rows+'</tbody><tfoot>'+foot+'</tfoot></table></div>'+
     '<div class="lg-tools no-print"><button type="button" class="btn pri" id="lgprint">🖨 طباعة السجل</button><button type="button" class="btn" id="lgclear">مسح علامات هذا الفصل</button></div></div>';
   function re(){ viewLog(app, crumbs); }
   $("#lgc").onchange=function(){ var d=logGet(); d.cur=this.value; d.grp=curClass(d).groups[0]; logSave(d); re(); };

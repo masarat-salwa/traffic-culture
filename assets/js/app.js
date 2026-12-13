@@ -3,6 +3,8 @@
 var $=function(s,r){return (r||document).querySelector(s);};
 var app=$("#app");
 function ar(n){ return String(n).replace(/[\u0660-\u0669\u06F0-\u06F9]/g,function(d){ var c=d.charCodeAt(0); return String(c>=0x06F0?c-0x06F0:c-0x0660); }); }
+var BOOK_PDF_LAST=132;
+function pgLabel(pdf,long){ if(pdf===1) return "الغلاف"; if(pdf===BOOK_PDF_LAST) return "الغلاف الخلفي"; var b=bookNo(pdf); return b>0 ? (long?"صفحة الكتاب ":"ص ")+ar(b) : "المقدمة"; }
 function bookNo(pdf){ /* الإزاحة تختلف حسب الوحدة: الأولى −18، الثانية −20، الثالثة −22 */ return pdf>=76 ? pdf-22 : pdf>=58 ? pdf-20 : pdf-BOOK.offset; }
 var currentSim=null;
 
@@ -250,12 +252,12 @@ function Viewer(host, pages, startIdx){
   host.innerHTML='<div class="v-bar"><button class="btn sm v-prev">▶ السابقة</button><span class="v-pg"></span><button class="btn sm v-fit">تكبير</button><button class="btn sm v-next">التالية ◀</button></div>'+
     '<div class="v-stage"><img class="v-img" alt=""></div><div class="v-thumbs"></div>';
   var img=$(".v-img",host), stage=$(".v-stage",host), th=$(".v-thumbs",host);
-  th.innerHTML=pages.map(function(p,k){ return '<button class="v-th" data-k="'+k+'"><img loading="lazy" src="assets/book/p'+String(p.pdf).padStart(3,"0")+'.jpg" alt=""><span>'+(bookNo(p.pdf)>0?"ص "+ar(bookNo(p.pdf)):"الغلاف")+'</span></button>'; }).join("");
+  th.innerHTML=pages.map(function(p,k){ return '<button class="v-th" data-k="'+k+'"><img loading="lazy" src="assets/book/p'+String(p.pdf).padStart(3,"0")+'.jpg" alt=""><span>'+pgLabel(p.pdf)+'</span></button>'; }).join("");
   function show(){
     var p=pages[i];
     img.src="assets/book/p"+String(p.pdf).padStart(3,"0")+".jpg";
     img.alt="صفحة "+bookNo(p.pdf);
-    $(".v-pg",host).textContent=(bookNo(p.pdf)>0?"صفحة الكتاب "+ar(bookNo(p.pdf)):"الغلاف")+(p.lesson?" | "+p.lesson.title:"")+"  ("+ar(i+1)+" من "+ar(pages.length)+")";
+    $(".v-pg",host).textContent=pgLabel(p.pdf,1)+(p.lesson?" | "+p.lesson.title:"")+"  ("+ar(i+1)+" من "+ar(pages.length)+")";
     th.querySelectorAll(".v-th").forEach(function(t,k){ t.classList.toggle("on",k===i); if(k===i){ th.scrollLeft = t.offsetLeft - th.clientWidth/2 + t.offsetWidth/2; } });
     stage.scrollTop=0;
   }
@@ -270,8 +272,9 @@ function Viewer(host, pages, startIdx){
   show();
 }
 function viewBook(f){
-  var pages=[{pdf:1}];
-  LESSONS.forEach(function(L){ L.bookPages.forEach(function(p){ pages.push({pdf:p,lesson:L}); }); });
+  /* الكتاب كاملًا من الغلاف إلى الغلاف (صفحات الملف 1 … 132)، مع ربط كل صفحة بدرسها إن وُجد */
+  var pages=[];
+  for(var q=1;q<=BOOK_PDF_LAST;q++){ var own=null; LESSONS.forEach(function(L){ if(!own && L.bookPages.indexOf(q)>=0) own=L; }); pages.push(own?{pdf:q,lesson:own}:{pdf:q}); }
   var start=0; if(f){ for(var k=0;k<pages.length;k++){ if(pages[k].lesson && pages[k].lesson.id===f){ start=k; break; } } }
   app.innerHTML=crumbs('<span>›</span><span>متصفح الكتاب</span>')+'<div class="wrap"><h1 class="pg-t">متصفح الكتاب</h1><div class="chips">'+
     '<a class="chip'+(!f?' on':'')+'" href="#/book">الكل</a>'+LESSONS.map(function(L){ return '<a class="chip'+(f===L.id?' on':'')+'" href="#/book/'+L.id+'" style="--c:'+L.color+'">('+L.code+') '+L.title+' | '+L.range+'</a>'; }).join("")+'</div><div id="viewer"></div></div>';

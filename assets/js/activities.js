@@ -603,10 +603,10 @@ function sheetHTML(L, ans){
   if(E.type==="curbs") ex+='<table class="sh-tbl"><thead><tr><th>لون خط الرصيف</th><th>الغرض منه</th></tr></thead><tbody>'+E.rows.map(function(r){ return '<tr><td><i class="curb '+r[0]+'"></i><small>'+r[1]+'</small></td><td>'+(ans?'<span class="ans">'+r[2]+'</span>':'')+'</td></tr>'; }).join("")+'</tbody></table>';
   if(E.type==="order") ex+='<table class="sh-tbl"><tbody>'+E.rows.map(function(r){ return '<tr><td class="sh-c">'+(ans?'<b class="ans">'+r[1]+'</b>':'')+'</td><td>'+r[0]+'</td></tr>'; }).join("")+'</tbody></table>';
   ex+='</section>';
-  return '<article class="sheet'+(ans?' with-ans':'')+'" dir="rtl"><div class="sh-h"><img src="assets/img/logo.png" alt="شعار المدرسة"><div class="sh-org"><b>وزارة التربية – منطقة حولي التعليمية</b><b>ثانوية سلوى - نظام المسارات</b><span>الثقافة المرورية – مقرر TRF101</span></div>'+
+  return '<article class="sheet'+(ans?' with-ans':'')+'" dir="rtl"><div class="sh-h"><img src="assets/img/logo.png" alt="شعار المدرسة"><div class="sh-org"><b>وزارة التربية – منطقة حولي التعليمية</b><b>ثانوية سلوى - نظام المسارات</b><span>الثقافة المرورية – مقرر EL101</span></div>'+
     '<div class="sh-ttl"><h2>ورقة عمل'+(ans?' – نموذج الإجابة':'')+'</h2><p>'+L.title+'</p><small>كتاب الطالب ص '+S.pages+'</small></div></div>'+
     '<div class="sh-lines"><span>الاسم: <i></i></span><span>الصف: <i class="s"></i></span><span>الشعبة: <i class="s"></i></span><span>المجموعة: <i class="s"></i></span><span>التاريخ: <i class="s"></i></span></div>'+
-    tf+fl+mc+ex+'<div class="sh-f">الأسئلة من محتوى كتاب «الثقافة المرورية – مقرر TRF101»، الطبعة الأولى 2026/2027 (ص '+S.pages+'، '+(S.q?'وأسئلة التقويم ص '+S.q:'وأسئلة التقويم ص 35–37')+'). نسخة الكتاب التفاعلي – ثانوية سلوى - نظام المسارات.</div></article>';
+    tf+fl+mc+ex+'<div class="sh-f">الأسئلة من محتوى كتاب «الثقافة المرورية – مقرر EL101»، الطبعة الأولى 2026/2027 (ص '+S.pages+'، '+(S.q?'وأسئلة التقويم ص '+S.q:'وأسئلة التقويم ص 35–37')+'). نسخة الكتاب التفاعلي – ثانوية سلوى - نظام المسارات.</div></article>';
 }
 function sheetTab(b, L){
   b.innerHTML='<section class="sheet-tab"><div class="ws-tools no-print"><a class="btn pri" href="#/print/'+L.id+'" target="_blank" rel="noopener">🖨 افتح صفحة الطباعة (A4)</a><label class="chkl"><input type="checkbox" id="wsans"> عرض نموذج الإجابة</label>'+logBtn(L.id,"sheet")+'</div>'+

@@ -3,6 +3,30 @@
 var $=function(s,r){return (r||document).querySelector(s);};
 var app=$("#app");
 function ar(n){ return String(n).replace(/[\u0660-\u0669\u06F0-\u06F9]/g,function(d){ var c=d.charCodeAt(0); return String(c>=0x06F0?c-0x06F0:c-0x0660); }); }
+function bdi(v){ return '<bdi class="num" dir="ltr">'+v+'</bdi>'; }
+function classProgress(){ try{ var d=JSON.parse(localStorage.getItem("trf_classlog_v1")||"null"); if(!d||!d.marks) return 0; var c=(d.classes||[]).filter(function(x){return x.id===d.cur;})[0]; if(!c) return 0; var grp=d.grp||c.groups[0]; return LESSONS.filter(function(L){ return Object.keys(d.marks).some(function(k){ return k.indexOf(d.cur+"|"+grp+"|"+L.id+"|")===0; }); }).length; }catch(e){ return 0; } }
+function mcqScrollScene(img, alt, steps){
+  return '<div class="q-scroll" aria-label="مشهد السؤال يتحرك مع التمرير"><div class="q-scroll-track"><div class="q-scene"><img src="'+img+'" alt="'+alt+'"><span class="q-road" aria-hidden="true"><i></i></span><span class="q-light" aria-hidden="true"><i class="r"></i><i class="y"></i><i class="g"></i></span><p class="q-caption">'+steps[0]+'</p><span class="q-scroll-hint">مرّر لأسفل لشرح السؤال ثم ظهور الاختيارات ↓</span></div></div></div>';
+}
+function bindMcqScroll(host, steps){
+  var box=host.querySelector(".q-scroll"), cap=host.querySelector(".q-caption"), opts=Array.prototype.slice.call(host.querySelectorAll(".q-opt,.g-bin"));
+  if(!box) return;
+  var reduce=window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function revealAll(){ opts.forEach(function(o){ o.classList.add("revealed"); if(!o.dataset.answered) o.disabled=false; }); }
+  if(reduce || !("IntersectionObserver" in window)){ box.classList.add("done"); if(cap) cap.textContent=steps[steps.length-1]; revealAll(); return; }
+  opts.forEach(function(o){ o.disabled=true; });
+  var io=new IntersectionObserver(function(entries){ entries.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add("revealed"); if(!e.target.dataset.answered) e.target.disabled=false; io.unobserve(e.target); } }); },{threshold:.35});
+  opts.forEach(function(o){ io.observe(o); });
+  function onScroll(){
+    if(!box.isConnected){ window.removeEventListener("scroll",onScroll); io.disconnect(); return; }
+    var r=box.getBoundingClientRect(), total=Math.max(1,box.offsetHeight-window.innerHeight), pr=Math.max(0,Math.min(1,-r.top/total));
+    box.style.setProperty("--qp",pr.toFixed(3));
+    var idx=Math.min(steps.length-1,Math.floor(pr*steps.length));
+    if(cap && cap.textContent!==steps[idx]) cap.textContent=steps[idx];
+    box.classList.toggle("done",pr>.92);
+  }
+  window.addEventListener("scroll",onScroll,{passive:true}); onScroll();
+}
 var BOOK_PDF_LAST=132;
 function pgLabel(pdf,long){ if(pdf===1) return "الغلاف"; if(pdf===BOOK_PDF_LAST) return "الغلاف الخلفي"; var b=bookNo(pdf); return b>0 ? (long?"صفحة الكتاب ":"ص ")+ar(b) : "المقدمة"; }
 function bookNo(pdf){ /* الإزاحة تختلف حسب الوحدة: الأولى −18، الثانية −20، الثالثة −22 */ return pdf>=76 ? pdf-22 : pdf>=58 ? pdf-20 : pdf-BOOK.offset; }
@@ -164,12 +188,14 @@ function viewHome(){
     '<span class="pill">«كتاب تفاعلي: جميع دروس الكتاب – 3 وحدات»</span>'+
     '<p class="course">'+BOOK.edition+'</p>'+
     '<p class="lead">جميع دروس الكتاب بمحتواها الأصلي، مع صفحات الكتاب، و<b>محاكاة قيادة عملية</b> في دروس القيادة، وخريطة أو مخطط تفاعلي، ولعبة ذاكرة ولعبة تصنيف، وورقة عمل للطباعة لكل درس. يعمل بالكامل بدون إنترنت.</p>'+
-    '<div class="hero-btns"><a class="btn pri" href="#/lesson/'+LESSONS[0].id+'">ابدأ الدرس الأول</a><a class="btn" href="#/book">متصفح الكتاب</a><a class="btn" href="#/games">مركز الألعاب</a></div></div>'+
+    '<div class="hero-btns"><a class="btn pri" href="#/lesson/'+LESSONS[0].id+'">ابدأ الرحلة</a><a class="btn" href="#/book">تصفح الكتاب</a><a class="btn" href="#/games">مركز الألعاب</a></div>'+
+    '<div class="hero-stats" aria-label="إحصائيات الكتاب"><span><b>'+ar(LESSONS.length)+'</b> درسًا</span><span><b>'+ar(UNITS.length)+'</b> وحدات</span><span><b>'+ar(LESSONS.reduce(function(n,l){return n+(l.quiz?l.quiz.length:0);},0))+'</b> سؤال اختيارات</span></div>'+
+    '<div class="progress-card"><div><b>تقدم الفصل</b><small>دروس لها نشاط مسجل في سجل الفصل على هذا الجهاز</small></div><strong>'+ar(classProgress())+' من '+ar(LESSONS.length)+'</strong><span class="progress-track"><i style="width:'+(LESSONS.length?classProgress()/LESSONS.length*100:0)+'%"></i></span></div></div>'+
     '<figure class="hero-media"><div class="hero-photo-wrap"><img class="hero-photo" src="'+ART.hero+'" alt="رسمة توضيحية لطريق في مدينة الكويت"><img class="cover-mini" src="assets/img/cover.jpg" alt="غلاف كتاب الثقافة المرورية"></div><figcaption class="cap">رسمة توضيحية</figcaption></figure>'+
   '</div></section>'+
   '<section class="wrap"><h2 class="sec-t"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span> الدروس</h2>'+
-  UNITS.map(function(u){ var ls=LESSONS.filter(function(l){return (l.unit||1)===u.n;}); return '<h3 class="unit-h"><span>'+u.title+'</span><small>'+u.range+' | '+ar(ls.length)+' صفحات دروس</small></h3><div class="cards">'+
-  ls.map(function(l){ return '<a class="lcard '+(LSKIN[l.id]||"g")+'" href="#/lesson/'+l.id+'" style="--c:'+l.color+'"><div class="lc-art"><img src="'+artSrc(l.id)+'" alt=""></div><div class="signhead"><span class="code">'+l.code+'</span><h3>'+l.title+'</h3></div><div class="lc-b"><p>'+l.sub+'</p><span class="range code">'+l.range+'</span><span class="sim-tag">'+(l.sim?'محاكاة: '+l.simTitle:'مخطط تفاعلي وألعاب وورقة عمل')+'</span></div></a>'; }).join("")+'</div>'; }).join("")+
+  UNITS.map(function(u){ var ls=LESSONS.filter(function(l){return (l.unit||1)===u.n;}); return '<h3 class="unit-h"><span>'+u.title+'</span><small>'+bdi(u.range)+' | '+ar(ls.length)+' دروس</small></h3><div class="cards roadmap">'+
+  ls.map(function(l,li){ return '<a class="lcard station '+(LSKIN[l.id]||"g")+'" data-station="'+ar(li+1)+'" href="#/lesson/'+l.id+'" style="--c:'+l.color+'"><div class="lc-art"><img loading="lazy" src="'+artSrc(l.id)+'" alt=""></div><div class="signhead"><span class="code">الدرس '+bdi(l.code)+'</span><h3>'+l.title+'</h3></div><div class="lc-b"><p>'+l.sub+'</p><span class="range code">'+bdi(l.range)+'</span><span class="sim-tag">'+(l.sim?'محاكاة: '+l.simTitle:'مخطط تفاعلي وألعاب وورقة عمل')+'</span><span class="station-cta">ابدأ الدرس ←</span></div></a>'; }).join("")+'</div>'; }).join("")+
   '<div class="tiles">'+
     '<a class="tile" href="#/book"><div class="t-ic"><svg viewBox="0 0 100 100"><path d="M50 24 C38 16 22 16 10 20 V82 C22 78 38 78 50 86 C62 78 78 78 90 82 V20 C78 16 62 16 50 24Z" fill="#1565c0"/><path d="M50 24 V86" stroke="#fff" stroke-width="4"/></svg></div><h3>متصفح الكتاب</h3><p>صفحات جميع الدروس كما في الكتاب المطبوع.</p></a>'+
     '<a class="tile" href="#/games"><div class="t-ic"><svg viewBox="0 0 100 100"><rect x="8" y="30" width="84" height="44" rx="22" fill="#ef6c00"/><path d="M28 44v16M20 52h16" stroke="#fff" stroke-width="6"/><circle cx="68" cy="46" r="5" fill="#fff"/><circle cx="78" cy="56" r="5" fill="#fff"/></svg></div><h3>مركز الألعاب</h3><p>المحاكاة والخرائط التفاعلية ولعبة الذاكرة ولعبة التصنيف والاختبارات.</p></a>'+
@@ -277,7 +303,7 @@ function viewBook(f){
   for(var q=1;q<=BOOK_PDF_LAST;q++){ var own=null; LESSONS.forEach(function(L){ if(!own && L.bookPages.indexOf(q)>=0) own=L; }); pages.push(own?{pdf:q,lesson:own}:{pdf:q}); }
   var start=0; if(f){ for(var k=0;k<pages.length;k++){ if(pages[k].lesson && pages[k].lesson.id===f){ start=k; break; } } }
   app.innerHTML=crumbs('<span>›</span><span>متصفح الكتاب</span>')+'<div class="wrap"><h1 class="pg-t">متصفح الكتاب</h1><div class="chips">'+
-    '<a class="chip'+(!f?' on':'')+'" href="#/book">الكل</a>'+LESSONS.map(function(L){ return '<a class="chip'+(f===L.id?' on':'')+'" href="#/book/'+L.id+'" style="--c:'+L.color+'">('+L.code+') '+L.title+' | '+L.range+'</a>'; }).join("")+'</div><div id="viewer"></div></div>';
+    '<a class="chip'+(!f?' on':'')+'" href="#/book">الكل</a>'+LESSONS.map(function(L){ return '<a class="chip'+(f===L.id?' on':'')+'" href="#/book/'+L.id+'" style="--c:'+L.color+'">'+bdi(L.code)+' '+L.title+'</a>'; }).join("")+'</div><div id="viewer"></div></div>';
   Viewer($("#viewer"), pages, start);
 }
 
@@ -287,12 +313,12 @@ function Quiz(host, L){
   var qs, i, sc;
   function start(){ qs=L.quiz.map(function(q){ var idx=shuffle(q.o.map(function(_,k){return k;})); return {q:q.q, o:idx.map(function(k){return q.o[k];}), a:idx.indexOf(q.a)}; }); i=0; sc=0; show(); }
   function show(){
-    if(i>=qs.length){ var r=sc/qs.length; host.innerHTML='<div class="quiz done"><h3>نتيجتك: '+ar(sc)+' من '+ar(qs.length)+'</h3><div class="stars">'+"★★★".slice(0,r>=0.85?3:r>=0.5?2:1)+'</div><p>'+(r>=0.85?"ممتاز! أنت ملتزم بالثقافة المرورية.":r>=0.5?"جيد، راجع صفحات الكتاب وحاول مرة أخرى.":"راجع محتوى الدرس ثم أعد المحاولة.")+'</p><button class="btn pri again">أعد الاختبار</button></div>'; $(".again",host).onclick=start; return; }
+    if(i>=qs.length){ var r=sc/qs.length; host.innerHTML='<div class="quiz done"><h3>نتيجتك: '+ar(sc)+' من '+ar(qs.length)+'</h3><div class="stars">'+"★★★".slice(0,r>=0.85?3:r>=0.5?2:1)+'</div><p>'+(r>=0.85?"ممتاز! التزام واضح بالثقافة المرورية.":r>=0.5?"جيد. مراجعة صفحات الكتاب ثم إعادة المحاولة.":"مراجعة محتوى الدرس ثم إعادة المحاولة.")+'</p><button class="btn pri again">أعد الاختبار</button></div>'; $(".again",host).onclick=start; return; }
     var q=qs[i];
-    host.innerHTML='<div class="quiz"><div class="q-top"><span>الاختبار | '+L.title+'</span><span>السؤال '+ar(i+1)+' من '+ar(qs.length)+'</span></div><div class="q-prog"><i style="width:'+(i/qs.length*100)+'%"></i></div><h3>'+q.q+'</h3><div class="q-opts">'+
+    host.innerHTML='<div class="quiz mcq-scroll-quiz"><div class="q-top"><span>الاختبار | '+L.title+'</span><span>السؤال '+ar(i+1)+' من '+ar(qs.length)+'</span></div><div class="q-prog"><i style="width:'+(i/qs.length*100)+'%"></i></div>'+mcqScrollScene(artSrc(L.id),'مشهد توضيحي لدرس '+L.title,['لاحظ المشهد: '+L.sub,'ركّز على السؤال: '+q.q,'اختر الإجابة الصحيحة من الاختيارات الآتية.'])+'<h3>'+q.q+'</h3><div class="q-opts">'+
       q.o.map(function(o,k){ return '<button class="q-opt" data-k="'+k+'"><span class="q-l">'+"أبج"[k]+'</span>'+o+'</button>'; }).join("")+'</div><div class="q-fb"></div></div>';
-    host.querySelectorAll(".q-opt").forEach(function(b){ b.onclick=function(){
-      var k=+b.getAttribute("data-k"); host.querySelectorAll(".q-opt").forEach(function(x){ x.disabled=true; if(+x.getAttribute("data-k")===q.a) x.classList.add("right"); });
+    bindMcqScroll(host,['لاحظ المشهد: '+L.sub,'ركّز على السؤال: '+q.q,'اختر الإجابة الصحيحة من الاختيارات الآتية.']); host.querySelectorAll(".q-opt").forEach(function(b){ b.onclick=function(){
+      var k=+b.getAttribute("data-k"); host.querySelectorAll(".q-opt").forEach(function(x){ x.dataset.answered="1"; x.disabled=true; if(+x.getAttribute("data-k")===q.a) x.classList.add("right"); });
       if(k===q.a){ sc++; $(".q-fb",host).innerHTML='<p class="ok">✔ إجابة صحيحة</p>'; } else { b.classList.add("wrong"); $(".q-fb",host).innerHTML='<p class="no">✘ الإجابة الصحيحة مظللة بالأخضر</p>'; }
       $(".q-fb",host).innerHTML+='<button class="btn pri nx">'+(i+1<qs.length?"السؤال التالي":"النتيجة")+'</button>'; $(".nx",host).onclick=function(){ i++; show(); };
     }; });
@@ -310,10 +336,10 @@ function SignGame(host){
   function show(){
     if(i>=list.length){ host.innerHTML='<div class="game done"><h3>لعبة تصنيف العلامات</h3><p class="big-sc">'+ar(sc)+' من '+ar(list.length)+'</p><button class="btn pri again">العب مرة أخرى</button></div>'; $(".again",host).onclick=start; return; }
     var it=list[i];
-    host.innerHTML='<div class="game"><div class="q-top"><span>لعبة: صنّف العلامة</span><span>'+ar(i+1)+' من '+ar(list.length)+' | النقاط '+ar(sc)+'</span></div><div class="g-sign">'+signSVG(it[0])+'</div><div class="g-bins">'+
+    host.innerHTML='<div class="game mcq-scroll-quiz"><div class="q-top"><span>لعبة: صنّف العلامة</span><span>'+ar(i+1)+' من '+ar(list.length)+' | النقاط '+ar(sc)+'</span></div>'+mcqScrollScene(artSrc(2),'مشهد توضيحي لدرس العلامات المرورية',['لاحظ شكل العلامة ولونها في المشهد.','ركّز: «'+it[2]+'» — ما نوع هذه العلامة؟','اختر نوع العلامة من الاختيارات الآتية.'])+'<div class="g-sign">'+signSVG(it[0])+'</div><div class="g-bins">'+
       ["g","w","r"].map(function(c){ return '<button class="g-bin b-'+c+'" data-c="'+c+'">'+names[c]+'</button>'; }).join("")+'</div><div class="q-fb"></div></div>';
-    host.querySelectorAll(".g-bin").forEach(function(b){ b.onclick=function(){
-      var c=b.getAttribute("data-c"); host.querySelectorAll(".g-bin").forEach(function(x){ x.disabled=true; if(x.getAttribute("data-c")===it[1]) x.classList.add("right"); });
+    bindMcqScroll(host,['لاحظ شكل العلامة ولونها في المشهد.','ركّز: «'+it[2]+'» — ما نوع هذه العلامة؟','اختر نوع العلامة من الاختيارات الآتية.']); host.querySelectorAll(".g-bin").forEach(function(b){ b.onclick=function(){
+      var c=b.getAttribute("data-c"); host.querySelectorAll(".g-bin").forEach(function(x){ x.dataset.answered="1"; x.disabled=true; if(x.getAttribute("data-c")===it[1]) x.classList.add("right"); });
       if(c===it[1]){ sc++; } else b.classList.add("wrong");
       $(".q-fb",host).innerHTML='<p class="'+(c===it[1]?'ok':'no')+'">'+(c===it[1]?'✔ ':'✘ ')+'«'+it[2]+'» علامة '+names[it[1]]+'. '+why[it[1]]+'</p><button class="btn pri nx">التالي</button>';
       $(".nx",host).onclick=function(){ i++; show(); };
@@ -324,7 +350,7 @@ function SignGame(host){
 
 function viewGames(){
   app.innerHTML=crumbs('<span>›</span><span>مركز الألعاب</span>')+'<div class="wrap"><h1 class="pg-t">مركز الألعاب</h1>'+
-  '<h2 class="sec-t"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span> محاكاة القيادة</h2><div class="gcards">'+LESSONS.filter(function(L){return L.sim;}).map(function(L){ return '<a class="gcard" href="#/lesson/'+L.id+'/sim" style="--c:'+L.color+'"><div class="ic">'+IC(L)+'</div><h3>'+L.simTitle+'</h3><p>'+L.simDesc+'</p><span class="from">من درس: '+L.title+'</span></a>'; }).join("")+'</div>'+
+  '<h2 class="sec-t"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span> محاكاة القيادة</h2><div class="gcards">'+LESSONS.filter(function(L,ix,arr){return L.sim && arr.findIndex(function(x){return x.sim===L.sim;})===ix;}).map(function(L){ return '<a class="gcard" href="#/lesson/'+L.id+'/sim" style="--c:'+L.color+'"><div class="ic">'+IC(L)+'</div><h3>'+L.simTitle+'</h3><p>'+L.simDesc+'</p><span class="from">من درس: '+L.title+'</span></a>'; }).join("")+'</div>'+
   '<h2 class="sec-t"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span> الخرائط التفاعلية</h2><div class="gcards">'+LESSONS.map(function(L){ return '<a class="gcard" href="#/lesson/'+L.id+'/map" style="--c:'+L.color+'"><div class="ic">'+IC(L)+'</div><h3>'+ACT.maps[L.id].title+'</h3><p>اضغط على النقاط في الخريطة لتظهر شروحات الكتاب، أو العب «أين تجدها؟».</p><span class="from">من درس: '+L.title+'</span></a>'; }).join("")+'</div>'+
   '<h2 class="sec-t"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span> لعبة الذاكرة ولعبة التصنيف</h2><div class="gcards">'+LESSONS.map(function(L){ return '<a class="gcard" href="#/lesson/'+L.id+'/games" style="--c:'+L.color+'"><div class="ic">'+IC(L)+'</div><h3>ألعاب: '+L.title+'</h3><p>لعبة الذاكرة: '+ACT.memory[L.id].title+'<br>لعبة التصنيف: '+ACT.sort[L.id].title+'</p></a>'; }).join("")+'</div>'+
   '<h2 class="sec-t"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span> الاختبارات والألعاب</h2><div class="gcards">'+
@@ -332,7 +358,7 @@ function viewGames(){
   LESSONS.map(function(L){ return '<a class="gcard" href="#/lesson/'+L.id+'/quiz" style="--c:'+L.color+'"><div class="ic">'+IC(L)+'</div><h3>اختبار: '+L.title+'</h3><p>'+ar(L.quiz.length)+' أسئلة من محتوى الكتاب.</p></a>'; }).join("")+'</div></div>';
 }
 function aboutHTML(){
-  return '<div class="about-grid"><div class="about-card"><h3>عن نسخة الكتاب التفاعلي</h3><img src="assets/img/logo.png" alt="شعار المدرسة" class="logo"><ul><li>وزارة التربية</li><li>منطقة حولي التعليمية</li><li>«ثانوية سلوى - نظام المسارات»</li><li><b>إعداد المعلمة: أ. بروج م. شعيب · المديرة: أ. شريفة عبدالعزيز سعود الصقر · المديرات المساعدات: أ. إيمان عبدالوهاب جاسم عبدالله / أ. معالي عواد حربي الحيص<span class="credit-supervision" hidden></span></b></li></ul><p class="small">يشمل جميع دروس الكتاب (17 درسًا في 3 وحدات)، ويعمل بدون إنترنت من فلاش USB أو من جهاز السبورة مباشرة (افتح index.html بالمتصفح Edge).</p></div>'+
+  return '<div class="about-grid"><div class="about-card"><h3>عن نسخة الكتاب التفاعلي</h3><img src="assets/img/logo.png" alt="شعار المدرسة" class="logo"><ul><li>وزارة التربية</li><li>منطقة حولي التعليمية</li><li>«ثانوية سلوى - نظام المسارات»</li><li><b>تصميم وإعداد: أ. بروج شعيب · المديرة: أ. شريفة عبدالعزيز سعود الصقر · المديرات المساعدات: أ. إيمان عبدالوهاب جاسم عبدالله / أ. معالي عواد حربي الحيص<span class="credit-supervision" hidden></span></b></li></ul><p class="small">يشمل جميع دروس الكتاب (17 درسًا في 3 وحدات)، ويعمل بدون إنترنت من فلاش USB أو من جهاز السبورة مباشرة (افتح index.html بالمتصفح Edge).</p></div>'+
   '<div class="about-card"><h3>عن الكتاب</h3><p><b>'+BOOK.title+'</b> — '+BOOK.course+'<br>'+BOOK.edition+'</p><p class="lbl">تأليف:</p><ul>'+BOOK.authors.map(function(a){return '<li>'+a+'</li>';}).join("")+'</ul><p class="small">حقوق التأليف والطبع والنشر محفوظة لوزارة التربية – الإدارة العامة للتوجيه والبحوث والمناهج. المحتوى وصفحات الكتاب مأخوذة من الكتاب المدرسي لأغراض تعليمية.</p></div></div>'+
   '<div class="about-card sources"><h3>مصادر الصور</h3><p class="small">الرسوم التوضيحية للصفحة الرئيسة ولجميع الدروس، ورسومات المركبات والمشاة في المحاكاة، أُعدّت خصيصًا لهذه النسخة التعليمية. الصور الفوتوغرافية للطرق والعلامات (في بعض الدروس تحت عنوان «من شوارع الكويت») من ويكيميديا كومنز، برخص حرة.</p><ul>'+
   '<li>علامات إرشادية على طريق سريع في مدينة الكويت — EnGxBaDeR — CC BY-SA 4.0<span class="src-url">https://commons.wikimedia.org/wiki/File:Roads_signs_in_Kuwait_City.jpg</span></li>'+
@@ -345,8 +371,9 @@ function aboutHTML(){
 }
 function viewAbout(){ app.innerHTML=crumbs('<span>›</span><span>عن نسخة الكتاب التفاعلي</span>')+'<div class="wrap"><h1 class="pg-t">عن نسخة الكتاب التفاعلي</h1>'+aboutHTML()+'</div>'; }
 
-var FOOTFULL='<div class="wrap foot-in"><img src="assets/img/logo.png" alt="" class="flogo"><div><b>عن نسخة الكتاب التفاعلي:</b> وزارة التربية – منطقة حولي التعليمية – «ثانوية سلوى - نظام المسارات» – إعداد المعلمة: أ. بروج م. شعيب · المديرة: أ. شريفة عبدالعزيز سعود الصقر · المديرات المساعدات: أ. إيمان عبدالوهاب جاسم عبدالله / أ. معالي عواد حربي الحيص<span class="credit-supervision" hidden></span><br><b>عن الكتاب:</b> '+BOOK.title+' ('+BOOK.course+') – تأليف: '+BOOK.authors.join("، ")+'</div></div>';
-function setFoot(){var h=(location.hash||"#/").slice(2).split("/")[0];$("#foot").innerHTML=(h===""||h==="about")?FOOTFULL:'<div class="wrap foot-in slim"><img src="assets/img/logo.png" alt="" class="flogo"><span>نظام المسارات</span><span>إعداد أ. بروج م. شعيب · المديرة: أ. شريفة عبدالعزيز سعود الصقر · المديرات المساعدات: أ. إيمان عبدالوهاب جاسم عبدالله / أ. معالي عواد حربي الحيص</span><span class="credit-supervision" hidden></span></div>'}
+var FOOTFULL='<div class="wrap foot-in"><img src="assets/img/logo.png" alt="" class="flogo"><div><b>عن نسخة الكتاب التفاعلي:</b> وزارة التربية – منطقة حولي التعليمية – «ثانوية سلوى - نظام المسارات» – تصميم وإعداد: أ. بروج شعيب · المديرة: أ. شريفة عبدالعزيز سعود الصقر · المديرات المساعدات: أ. إيمان عبدالوهاب جاسم عبدالله / أ. معالي عواد حربي الحيص<span class="credit-supervision" hidden></span><br><b>عن الكتاب:</b> '+BOOK.title+' ('+BOOK.course+') – تأليف: '+BOOK.authors.join("، ")+'</div></div>';
+var DISCLAIMER='<p class="salwa-disclaimer" dir="rtl" lang="ar">تنويه: هذا الموقع مكتبة تفاعلية مساندة للتعلم، ولا يحل محل الكتب الدراسية الأساسية ولا مكتبة الوزارة الرسمية. المرجع المعتمد للمحتوى والمنهج هو الكتاب المدرسي ومنصات الوزارة الرسمية.</p>';
+function setFoot(){var h=(location.hash||"#/").slice(2).split("/")[0];$("#foot").innerHTML=((h===""||h==="about")?FOOTFULL:'<div class="wrap foot-in slim"><img src="assets/img/logo.png" alt="" class="flogo"><span>نظام المسارات</span><span>تصميم وإعداد: أ. بروج شعيب · المديرة: أ. شريفة عبدالعزيز سعود الصقر · المديرات المساعدات: أ. إيمان عبدالوهاب جاسم عبدالله / أ. معالي عواد حربي الحيص</span><span class="credit-supervision" hidden></span></div>')+DISCLAIMER;}
 setFoot();
 window.signSVG=signSVG; window.TRF={ar:ar, shuffle:shuffle, lessonById:lessonById, ICONS:ICONS, render:render};
 render();

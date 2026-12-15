@@ -557,7 +557,7 @@ function Sort(host, L){
   host.__sort={items:function(){ return items; }, place:place};
 }
 function gamesTab(b, L){
-  b.innerHTML='<section class="gsec"><h2 class="sec-t">لعبة الذاكرة</h2><div id="memhost" class="game-box"></div></section><section class="gsec"><h2 class="sec-t">لعبة التصنيف</h2><div id="sorthost" class="game-box"></div></section>';
+  b.innerHTML='<section class="gsec"><h2 class="sec-t"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span> لعبة الذاكرة</h2><div id="memhost" class="game-box"></div></section><section class="gsec"><h2 class="sec-t"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span> لعبة التصنيف</h2><div id="sorthost" class="game-box"></div></section>';
   Memory($("#memhost",b), L); Sort($("#sorthost",b), L);
 }
 

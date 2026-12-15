@@ -1,4 +1,4 @@
-/* محاكاة القيادة – رسم من الأعلى على Canvas (بدون مكتبات وبدون إنترنت) */
+/* محاكاة القيادة – منظور السائق مع مقود وعدادات، وخيار من الأعلى (بدون مكتبات وبدون إنترنت) */
 (function(){
 "use strict";
 var VEH={car:null,bus:null,truck:null,bike:null}, VEH_CACHE={};
@@ -143,6 +143,20 @@ function Sim(host, lessonId){
     '<div class="hud-limit" hidden><span></span></div>'+
     '<div class="hud-box"><span class="lbl">النقاط</span><b class="pts">0</b></div>'+
     '<div class="hud-prog"><i></i></div>';
+  var cockpit = el("div","cockpit");
+  cockpit.innerHTML = '<div class="dash-gauge"><i class="needle"></i><b class="d-spd">0</b><span>كم/س</span></div>'+
+    '<div class="wheel" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#0b1c2c" stroke-width="11"/><circle cx="50" cy="50" r="42" fill="none" stroke="#d9a441" stroke-width="2" stroke-dasharray="4 7"/><path d="M12 56 L38 50 M88 56 L62 50 M50 92 L50 64" stroke="#0b1c2c" stroke-width="10" stroke-linecap="round"/><circle cx="50" cy="50" r="14" fill="#102a43" stroke="#d9a441" stroke-width="3"/><circle cx="50" cy="50" r="4" fill="#ffd98a"/></svg></div>'+
+    '<div class="dash-mid"><div class="dash-light" title="الإشارة القادمة"><i class="dl-r"></i><i class="dl-y"></i><i class="dl-g"></i></div>'+
+    '<div class="fuel"><span>الوقود</span><div class="fuel-track"><i></i></div></div>'+
+    '<div class="dash-belt">حزام الأمان</div></div>'+
+    '<button type="button" class="view-toggle" title="تبديل منظور المحاكاة">من الأعلى</button>';
+  wrap.appendChild(cockpit);
+  var viewMode = "driver";
+  cockpit.querySelector(".view-toggle").onclick = function(){
+    viewMode = viewMode==="driver" ? "top" : "driver";
+    this.textContent = viewMode==="driver" ? "من الأعلى" : "منظور السائق";
+    wrap.classList.toggle("topview", viewMode==="top");
+  };
   var toast = el("div","sim-toast"); wrap.appendChild(toast);
   var mirrorBox = el("div","sim-mirror"); wrap.appendChild(mirrorBox);
   var overlay = el("div","sim-overlay"); wrap.appendChild(overlay);
@@ -203,6 +217,17 @@ function Sim(host, lessonId){
     var lim = hud.querySelector(".hud-limit");
     if(z){ lim.hidden=false; lim.querySelector("span").textContent=z.limit; lim.classList.toggle("over", st.p.v*KMH>z.limit+2); }
     else lim.hidden=true;
+    var kmh = st.p.v*KMH;
+    cockpit.querySelector(".d-spd").textContent = Math.round(kmh);
+    cockpit.querySelector(".needle").style.transform = "translate(-50%,-100%) rotate("+(-120+clamp(kmh,0,140)/140*240)+"deg)";
+    cockpit.querySelector(".fuel-track i").style.width = (82-37*clamp(st.p.s/S.finish,0,1))+"%";
+    var beltEl = cockpit.querySelector(".dash-belt");
+    beltEl.classList.toggle("on", !!st.p.belt);
+    beltEl.textContent = st.p.belt ? "الحزام مربوط ✓" : "اربط حزام الأمان أولًا";
+    var nl2=null; st.ev.forEach(function(e){ if(e.t==="light" && e.s-st.p.s>-8 && e.s-st.p.s<130 && (!nl2||e.s<nl2.s)) nl2=e; });
+    ["r","y","g"].forEach(function(k,i){ cockpit.querySelector(".dl-"+k).className = "dl-"+k+((nl2 && nl2.state===["red","yellow","green"][i]) ? " on" : ""); });
+    var steer = clamp((laneX(st.p.tl)-st.p.x)*30, -75, 75);
+    cockpit.querySelector(".wheel svg").style.transform = "rotate("+steer+"deg)";
   }
   function setBtns(){
     bBelt.classList.toggle("on", st.p.belt);
@@ -717,12 +742,127 @@ function Sim(host, lessonId){
     if(nl){ ctx.fillStyle="rgba(20,28,34,.8)"; rr(10,H*0.3-34,40,68,10); ctx.fill(); drawLight(nl, 30, H*0.3, 12); }
   }
 
+
+  /* ===== منظور السائق: نفس حالة المحاكاة ومنطقها، بعرض من داخل المركبة ===== */
+  function drawDriver(){
+    var p=st.p, rh=roadHalf();
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    var horizon=H*0.40, bottom=H*1.02;
+    var sky=ctx.createLinearGradient(0,0,0,horizon);
+    sky.addColorStop(0,"#bfe0f7"); sky.addColorStop(1,"#eef7ff");
+    ctx.fillStyle=sky; ctx.fillRect(0,0,W,horizon+2);
+    ctx.fillStyle="#fff3c4"; ctx.beginPath(); ctx.arc(W*0.86,H*0.13,Math.min(W,H)*0.045,0,7); ctx.fill();
+    ctx.fillStyle="#dcecf7"; ctx.fillRect(0,horizon,W,H-horizon);
+    function proj(x,s){
+      var d=s-p.s; if(d<-3) return null;
+      var f=16/(Math.max(d,0)+16);
+      var y=horizon+(bottom-horizon)*Math.pow(f,0.92);
+      var pxm=(W*0.94)/(S.lanes*LW);
+      return {x:W/2+(x-p.x)*pxm*f, y:y, f:f, d:d, pxm:pxm*f};
+    }
+    function quad(a,b,c,d2,fill){ if(!a||!b||!c||!d2) return; ctx.fillStyle=fill; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(c.x,c.y); ctx.lineTo(d2.x,d2.y); ctx.closePath(); ctx.fill(); }
+    // مبانٍ ونخيل على الجانبين
+    for(var sb=Math.floor((p.s-10)/22)*22; sb<p.s+150; sb+=22){
+      [-1,1].forEach(function(side){
+        var base=proj(side*(rh+9),sb+16); if(!base) return;
+        var bw=Math.max(8,7*base.pxm), bh=Math.max(10,(10+((Math.abs(sb/22)|0)%3)*4)*base.pxm*0.9);
+        ctx.fillStyle=side<0?"#f4ead8":"#e8eef4";
+        ctx.fillRect(base.x-bw/2,base.y-bh,bw,bh);
+        ctx.fillStyle="rgba(27,73,101,.55)";
+        for(var wy=0;wy<3;wy++) for(var wx=0;wx<3;wx++)
+          ctx.fillRect(base.x-bw/2+bw*(0.14+wx*0.3),base.y-bh+bh*(0.14+wy*0.28),Math.max(1.5,bw*0.16),Math.max(1.5,bh*0.14));
+        var palm=proj(side*(rh+3.2),sb+5);
+        if(palm){ ctx.strokeStyle="#7a5a35"; ctx.lineWidth=Math.max(1.5,0.18*palm.pxm);
+          ctx.beginPath(); ctx.moveTo(palm.x,palm.y); ctx.lineTo(palm.x,palm.y-3.4*palm.pxm); ctx.stroke();
+          ctx.strokeStyle="#2e8b57"; ctx.lineWidth=Math.max(1.5,0.16*palm.pxm);
+          for(var a=0;a<6;a++){ var ang=Math.PI*(0.08+a*0.17); ctx.beginPath(); ctx.moveTo(palm.x,palm.y-3.4*palm.pxm);
+            ctx.quadraticCurveTo(palm.x+Math.cos(ang)*1.5*palm.pxm,palm.y-4.3*palm.pxm,palm.x+Math.cos(ang)*2.2*palm.pxm,palm.y-3.5*palm.pxm); ctx.stroke(); } }
+      });
+    }
+    // الطريق والأرصفة
+    quad(proj(-rh-2.6,p.s-3),proj(rh+2.6,p.s-3),proj(rh+2.6,p.s+170),proj(-rh-2.6,p.s+170),"#cbd8e4");
+    quad(proj(-rh,p.s-3),proj(rh,p.s-3),proj(rh,p.s+170),proj(-rh,p.s+170),"#334155");
+    // خطوط المسارات
+    for(var ln=0;ln<=S.lanes;ln++){
+      var lx=-rh+ln*LW, edge=(ln===0||ln===S.lanes);
+      for(var s3=Math.floor((p.s-3)/3)*3;s3<p.s+150;s3+=3){
+        var solid=edge||st.ev.some(function(e){ return e.t==="solid" && s3+3>e.s && s3<e.e; });
+        if(!solid && ((s3/3)%3!==0)) continue;
+        var len=solid?3:2.2;
+        quad(proj(lx-0.09,s3),proj(lx+0.09,s3),proj(lx+0.09,s3+len),proj(lx-0.09,s3+len),edge?"#ffd98a":"#ffffff");
+      }
+    }
+    // عناصر الأرض والأحداث القادمة
+    var items=[];
+    st.ev.forEach(function(e){
+      var es=(e.t==="box")?e.s+e.len:(e.t==="cones")?e.e:e.s;
+      if(es>p.s-4 && es<p.s+150) items.push({s:es,e:e});
+    });
+    st.npcs.forEach(function(n){ if(n.s>p.s-4&&n.s<p.s+150) items.push({s:n.s,npc:n}); });
+    st.xcars.forEach(function(c){ if(c.s>p.s-4&&c.s<p.s+150) items.push({s:c.s,xcar:c}); });
+    st.peds.forEach(function(q){ if(q.s>p.s-4&&q.s<p.s+150) items.push({s:q.s,ped:q}); });
+    items.sort(function(a,b){ return b.s-a.s; });
+    items.forEach(function(it){
+      var e=it.e;
+      if(e){
+        if(e.t==="cross"||(e.t==="light"&&e.ped)){
+          var cs=e.t==="cross"?e.s:e.s+1.9;
+          for(var xx=-rh+0.3;xx<rh-0.3;xx+=1.0) quad(proj(xx,cs-1.6),proj(xx+0.55,cs-1.6),proj(xx+0.55,cs+1.6),proj(xx,cs+1.6),"#ffffff");
+        }
+        if(e.t==="light"){ quad(proj(-rh,e.s-3.2),proj(rh,e.s-3.2),proj(rh,e.s-2.8),proj(-rh,e.s-2.8),"#ffffff");
+          var lp=proj(rh+1.7,e.s-1); if(lp) drawLight(e,lp.x,lp.y-2.2*lp.pxm,Math.max(7,0.85*lp.pxm));
+          var lp2=proj(-rh-1.7,e.s-1); if(lp2) drawLight(e,lp2.x,lp2.y-2.2*lp2.pxm,Math.max(7,0.85*lp2.pxm)); }
+        if(e.t==="stop"){ quad(proj(-rh,e.s-5.8),proj(rh,e.s-5.8),proj(rh,e.s-5.2),proj(-rh,e.s-5.2),"#ffffff");
+          var sp=proj(rh+1.7,e.s-5); if(sp) drawSign("stop",sp.x,sp.y-2.4*sp.pxm,Math.max(9,1.05*sp.pxm)); }
+        if(e.t==="yield"){ for(var yx=-rh;yx<rh;yx+=1.2) quad(proj(yx,e.s-5.8),proj(yx+0.6,e.s-5.8),proj(yx+0.6,e.s-5.3),proj(yx,e.s-5.3),"#ffffff");
+          var yp=proj(rh+1.7,e.s-5); if(yp) drawSign("yield",yp.x,yp.y-2.4*yp.pxm,Math.max(9,1.05*yp.pxm)); }
+        if(e.t==="box"){ for(var bx=-rh;bx<rh;bx+=1.6){ quad(proj(bx,e.s),proj(bx+0.18,e.s),proj(bx+e.len,e.s+e.len),proj(bx+e.len-0.18,e.s+e.len),"rgba(250,204,21,.85)"); } }
+        if(e.t==="cones"){ var lx0=laneX(e.lane)-LW/2;
+          for(var c3=Math.max(e.s,Math.floor(p.s/4)*4);c3<=e.e;c3+=4){ var f2=Math.min(1,(c3-e.s)/14); var cxm=lx0+0.4+(1-f2)*(LW-0.8); var cp=proj(cxm,c3);
+            if(cp){ var cw=Math.max(4,0.55*cp.pxm),ch=Math.max(6,0.95*cp.pxm);
+              ctx.fillStyle="#f97316"; ctx.beginPath(); ctx.moveTo(cp.x,cp.y-ch); ctx.lineTo(cp.x+cw/2,cp.y); ctx.lineTo(cp.x-cw/2,cp.y); ctx.closePath(); ctx.fill();
+              ctx.fillStyle="#fff"; ctx.fillRect(cp.x-cw*0.28,cp.y-ch*0.45,cw*0.56,ch*0.16); } } }
+        if(e.t==="zone"&&e.sign){ var zp=proj(rh+1.7,e.s); if(zp) drawSign(e.sign,zp.x,zp.y-2.4*zp.pxm,Math.max(9,1.05*zp.pxm)); }
+        if(e.t==="sign"){ var gp=proj(rh+1.7,e.s); if(gp) drawSign(e.kind,gp.x,gp.y-2.4*gp.pxm,Math.max(9,1.05*gp.pxm)); }
+      }
+      if(it.npc){ var n=it.npc, np=proj(n.x,n.s); if(np){
+        var nw=Math.max(8,n.w*np.pxm), nh=Math.max(10,(n.kind==="bike"?1.5:n.kind==="car"?1.55:2.9)*np.pxm);
+        ctx.fillStyle="rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(np.x,np.y,nw*0.55,nh*0.1,0,0,7); ctx.fill();
+        ctx.fillStyle=n.color||"#94a3b8"; rr(np.x-nw/2,np.y-nh,nw,nh,Math.min(14,nw*0.14)); ctx.fill();
+        ctx.fillStyle="rgba(16,42,67,.88)"; rr(np.x-nw*0.38,np.y-nh*0.92,nw*0.76,nh*0.34,Math.min(10,nw*0.1)); ctx.fill();
+        ctx.fillStyle=(n.v<n.v0-0.5||n.v<0.2)?"#ff1744":"#991b1b";
+        ctx.fillRect(np.x-nw*0.46,np.y-nh*0.24,nw*0.22,Math.max(2,nh*0.09));
+        ctx.fillRect(np.x+nw*0.24,np.y-nh*0.24,nw*0.22,Math.max(2,nh*0.09));
+        ctx.fillStyle="#111827"; ctx.fillRect(np.x-nw*0.5,np.y-nh*0.16,nw*0.16,nh*0.16); ctx.fillRect(np.x+nw*0.34,np.y-nh*0.16,nw*0.16,nh*0.16);
+      } }
+      if(it.xcar){ var c=it.xcar, xp=proj(c.x,c.s); if(xp&&Math.abs(c.x)<rh+14){
+        var xw=Math.max(14,4.4*xp.pxm), xh=Math.max(8,1.5*xp.pxm);
+        ctx.fillStyle=c.color; rr(xp.x-xw/2,xp.y-xh,xw,xh,Math.min(12,xh*0.3)); ctx.fill();
+        ctx.fillStyle="rgba(16,42,67,.88)"; rr(xp.x-xw*0.28,xp.y-xh*1.25,xw*0.56,xh*0.45,Math.min(8,xh*0.25)); ctx.fill();
+      } }
+      if(it.ped){ var q=it.ped, pp=proj(q.x,q.s); if(pp){
+        var ph=Math.max(8,1.7*pp.pxm);
+        ctx.strokeStyle="#102a43"; ctx.lineWidth=Math.max(2,0.14*pp.pxm); ctx.lineCap="round";
+        ctx.beginPath(); ctx.moveTo(pp.x,pp.y-ph*0.72); ctx.lineTo(pp.x,pp.y-ph*0.38);
+        ctx.moveTo(pp.x,pp.y-ph*0.38); ctx.lineTo(pp.x-ph*0.16,pp.y);
+        ctx.moveTo(pp.x,pp.y-ph*0.38); ctx.lineTo(pp.x+ph*0.16,pp.y);
+        ctx.moveTo(pp.x,pp.y-ph*0.62); ctx.lineTo(pp.x-ph*0.2,pp.y-ph*0.4);
+        ctx.moveTo(pp.x,pp.y-ph*0.62); ctx.lineTo(pp.x+ph*0.2,pp.y-ph*0.4); ctx.stroke();
+        ctx.fillStyle=q.c||"#102a43"; ctx.beginPath(); ctx.arc(pp.x,pp.y-ph*0.86,Math.max(2.5,0.16*pp.pxm),0,7); ctx.fill();
+      } }
+    });
+    var z=currentZone();
+    if(z&&z.fog){ var fg=ctx.createLinearGradient(0,horizon,0,H); fg.addColorStop(0,"rgba(214,170,100,.92)"); fg.addColorStop(1,"rgba(214,170,100,.3)"); ctx.fillStyle=fg; ctx.fillRect(0,0,W,H); }
+    if(!p.belt&&p.s<3){ ctx.fillStyle="#c62828"; ctx.font="bold "+Math.max(15,Math.min(26,W*0.03))+"px Cairo,Tahoma"; ctx.textAlign="center"; ctx.fillText("اربط حزام الأمان أولًا",W/2,horizon+34); }
+  }
+
   var last=0, raf=0;
   function loop(ts){
     if(!host.isConnected){ self.destroy(); return; }
     var dt = last? Math.min(0.05,(ts-last)/1000) : 0; last=ts;
     if(!st.paused && !st.ended){ step(dt); stepPeds(dt); }
-    draw();
+    if(viewMode==="driver") drawDriver(); else draw();
+    updateHud();
     raf=requestAnimationFrame(loop);
   }
   this.destroy=function(){ cancelAnimationFrame(raf); window.removeEventListener("keydown",kd); window.removeEventListener("keyup",ku); window.removeEventListener("resize",resize); };

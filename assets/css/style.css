@@ -813,3 +813,16 @@ footer{background:var(--navy);color:#dbeafe}footer b{color:#ffd98a}
   .mc-f{font-size:.82rem}
 }
 @media (prefers-reduced-motion:reduce){.wheel svg,.dash-gauge .needle{transition:none}}
+
+/* بطاقة موقف المحاكاة: فوق القمرة والأزرار وزر البوابة، وقابلة للتمرير باللمس على الجوال */
+body.sim-overlay-open{overflow:hidden}
+.sim-overlay{position:fixed;inset:0;z-index:2147483646;background:rgba(11,28,44,.72);display:none;padding:calc(.75rem + env(safe-area-inset-top,0px)) .75rem calc(.75rem + env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.sim-overlay.show{display:flex}
+.sim-overlay .ov-card{margin:auto;width:min(40rem,100%);max-height:calc(100dvh - 1.5rem - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.sim-overlay .opt{min-height:3.25rem;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.sim-overlay .big{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media (max-width:700px){
+  .sim-overlay{padding:calc(.5rem + env(safe-area-inset-top,0px)) .5rem calc(.5rem + env(safe-area-inset-bottom,0px))}
+  .sim-overlay .ov-card{max-height:calc(100dvh - 1rem - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));padding:.85rem .9rem}
+  .sim-overlay .opt{min-height:3rem;font-size:.95rem;line-height:1.55}
+}

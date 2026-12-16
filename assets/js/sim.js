@@ -159,7 +159,13 @@ function Sim(host, lessonId){
   };
   var toast = el("div","sim-toast"); wrap.appendChild(toast);
   var mirrorBox = el("div","sim-mirror"); wrap.appendChild(mirrorBox);
-  var overlay = el("div","sim-overlay"); wrap.appendChild(overlay);
+  var overlay = el("div","sim-overlay"); host.appendChild(overlay);
+  function setOverlay(show){
+    overlay.className = "sim-overlay" + (show ? " show" : "");
+    document.body.classList.toggle("sim-overlay-open", !!show);
+    if(show){ overlay.scrollTop = 0; var c = overlay.querySelector(".ov-card"); if(c) c.scrollTop = 0; }
+  }
+  function clearInputs(){ if(!st) return; st.gas = st.brake = false; st.keys = {}; bGas.classList.remove("down"); bBrake.classList.remove("down"); }
   // Controls
   var ctr = el("div","sim-ctrl"); host.appendChild(ctr);
   var left = el("div","cgroup");
@@ -250,7 +256,7 @@ function Sim(host, lessonId){
     else if(S.signal==="full" && st.t-p.mir>4){ bad("انظر في المرايا للتأكد من خلو الطريق قبل تغيير المسار.",5); }
     p.prevLane = p.tl; p.tl = nl;
   }
-  function toggleInd(d){ if(st.ended) return; st.p.ind = st.p.ind===d?0:d; setBtns(); }
+  function toggleInd(d){ if(st.paused||st.ended) return; st.p.ind = st.p.ind===d?0:d; setBtns(); }
   function mirrors(){
     if(st.paused||st.ended) return;
     st.p.mir = st.t;
@@ -267,7 +273,7 @@ function Sim(host, lessonId){
     clearTimeout(self._mt); self._mt=setTimeout(function(){ mirrorBox.classList.remove("show"); },2200);
   }
   function hold(b, key){
-    var on=function(e){ e.preventDefault(); st[key]=true; b.classList.add("down"); if(b.setPointerCapture&&e.pointerId!=null){ try{b.setPointerCapture(e.pointerId);}catch(_){} } };
+    var on=function(e){ e.preventDefault(); if(st.paused||st.ended) return; st[key]=true; b.classList.add("down"); if(b.setPointerCapture&&e.pointerId!=null){ try{b.setPointerCapture(e.pointerId);}catch(_){} } };
     var off=function(e){ st[key]=false; b.classList.remove("down"); };
     b.addEventListener("pointerdown",on); b.addEventListener("pointerup",off); b.addEventListener("pointercancel",off); b.addEventListener("lostpointercapture",off);
     b.addEventListener("contextmenu",function(e){e.preventDefault();});
@@ -275,14 +281,14 @@ function Sim(host, lessonId){
   hold(bGas,"gas"); hold(bBrake,"brake");
   function tap(b,fn){ b.addEventListener("click",function(e){ e.preventDefault(); fn(); }); }
   tap(bL,function(){laneChange(-1);}); tap(bR,function(){laneChange(1);});
-  tap(bBelt,function(){ st.p.belt=!st.p.belt; if(st.p.belt && st.p.v<0.5 && st.p.s<5 && !st.beltOk){ st.beltOk=true; good("ارتديت حزام الأمان قبل الانطلاق.",10); } else if(!st.p.belt && st.p.v>0.5){ bad("لا تفك حزام الأمان أثناء القيادة!",10); } setBtns(); });
+  tap(bBelt,function(){ if(st.paused||st.ended) return; st.p.belt=!st.p.belt; if(st.p.belt && st.p.v<0.5 && st.p.s<5 && !st.beltOk){ st.beltOk=true; good("ارتديت حزام الأمان قبل الانطلاق.",10); } else if(!st.p.belt && st.p.v>0.5){ bad("لا تفك حزام الأمان أثناء القيادة!",10); } setBtns(); });
   if(bIL){ tap(bIL,function(){toggleInd(-1);}); tap(bIR,function(){toggleInd(1);}); }
   if(bMir) tap(bMir,mirrors);
-  if(bHaz) tap(bHaz,function(){ st.p.haz=!st.p.haz; setBtns(); });
+  if(bHaz) tap(bHaz,function(){ if(st.paused||st.ended) return; st.p.haz=!st.p.haz; setBtns(); });
 
   var keyMap = {ArrowUp:"gas",ArrowDown:"brake"," ":"brake"};
   function kd(e){
-    if(!host.isConnected){ return; }
+    if(!host.isConnected || st.paused || st.ended){ return; }
     var k=e.key;
     if(keyMap[k]){ st[keyMap[k]]=true; e.preventDefault(); }
     else if(k==="ArrowLeft"){ laneChange(-1); e.preventDefault(); }
@@ -299,44 +305,45 @@ function Sim(host, lessonId){
   /* ===== شاشات البداية والقرار والنهاية ===== */
   function showStart(){
     if(/\/go(?:\/|$)/.test(location.hash||"")){
-      overlay.className="sim-overlay";
+      setOverlay(false);
       st.paused=false; st.p.belt=true; st.p.v=11; st.p.s=90; st.beltWarned=true; setBtns();
       return;
     }
-    overlay.className="sim-overlay show";
     overlay.innerHTML = '<div class="ov-card"><h3>'+LESSON_TITLE(lessonId)+'</h3><p>'+S.intro+'</p>'+
       '<ul class="keys"><li><b>▲ وقود</b> اضغط باستمرار للتسارع، و<b>▼ فرامل</b> للتوقف</li><li><b>◀ ▶</b> لتغيير المسار</li>'+
       (S.signal?'<li><b>إشارة</b> قبل تغيير المسار'+(S.signal==="full"?'، ثم <b>المرايا</b>':'')+'</li>':'')+
       '<li>لوحة المفاتيح: الأسهم، المسافة للفرامل، B للحزام'+(S.signal?'، Q/E للإشارة':'')+(S.signal==="full"?'، M للمرايا، H للتحذير':'')+'</li></ul>'+
       '<button class="big go">ابدأ المحاكاة</button></div>';
-    overlay.querySelector(".go").onclick=function(){ overlay.className="sim-overlay"; st.paused=false; say(S.intro,"info",4); try{ if(!document.fullscreenElement) host.scrollIntoView({block:"end",behavior:"smooth"}); }catch(_){} };
+    setOverlay(true);
+    overlay.querySelector(".go").onclick=function(){ setOverlay(false); clearInputs(); st.paused=false; say(S.intro,"info",4); try{ if(!document.fullscreenElement) host.scrollIntoView({block:"end",behavior:"smooth"}); }catch(_){} };
   }
   function decide(e){
-    st.paused=true; st.gas=st.brake=false; bGas.classList.remove("down"); bBrake.classList.remove("down");
-    overlay.className="sim-overlay show";
+    st.paused=true; clearInputs();
     var curbs = e.curbs ? '<div class="curbs"><i class="c1"></i><i class="c2"></i><i class="c3"></i></div>' : '';
     overlay.innerHTML='<div class="ov-card decide"><div class="tag">موقف</div><h3>'+e.title+'</h3><p class="q">'+e.q+'</p><div class="opts">'+
-      e.o.map(function(t,i){ return '<button class="opt'+(e.curbs?' curb c'+(i===0?2:i===1?1:3):'')+'" data-i="'+i+'">'+t+'</button>'; }).join("")+'</div><div class="why" hidden></div></div>';
+      e.o.map(function(t,i){ return '<button type="button" class="opt'+(e.curbs?' curb c'+(i===0?2:i===1?1:3):'')+'" data-i="'+i+'">'+t+'</button>'; }).join("")+'</div><div class="why" hidden></div></div>';
+    setOverlay(true);
     overlay.querySelectorAll(".opt").forEach(function(b){
       b.onclick=function(){
         var i=+b.getAttribute("data-i");
         overlay.querySelectorAll(".opt").forEach(function(x){ x.disabled=true; if(+x.getAttribute("data-i")===e.a) x.classList.add("right"); });
         if(i===e.a){ good(e.title); } else { b.classList.add("wrong"); bad(e.title); }
         var w=overlay.querySelector(".why"); w.hidden=false;
-        w.innerHTML='<p><b>من الكتاب:</b> '+e.why+'</p><button class="big go">متابعة</button>';
-        w.querySelector(".go").onclick=function(){ overlay.className="sim-overlay"; st.paused=false; };
+        w.innerHTML='<p><b>من الكتاب:</b> '+e.why+'</p><button type="button" class="big go">متابعة</button>';
+        try{ w.scrollIntoView({block:"nearest"}); }catch(_){}
+        w.querySelector(".go").onclick=function(){ setOverlay(false); clearInputs(); st.paused=false; };
       };
     });
   }
   function end(){
-    st.ended=true; st.paused=true;
+    st.ended=true; st.paused=true; clearInputs();
     var tot = st.good+st.bad, ratio = tot? st.good/tot : 1;
     var stars = ratio>=0.9?3:ratio>=0.6?2:1;
-    overlay.className="sim-overlay show";
     overlay.innerHTML='<div class="ov-card end"><h3>انتهت الرحلة</h3><div class="stars">'+"★★★".slice(0,stars)+'<span>'+"★★★".slice(stars)+'</span></div>'+
       '<p class="sc">النقاط: <b>'+st.score+'</b> — تصرفات صحيحة: <b>'+st.good+'</b> — مخالفات: <b>'+st.bad+'</b></p>'+
       '<ul class="log">'+st.log.map(function(l){ return '<li class="'+(l[0]?'ok':'no')+'">'+(l[0]?'✔ ':'✘ ')+l[1]+'</li>'; }).join("")+'</ul>'+
       '<button class="big go">أعد المحاكاة</button></div>';
+    setOverlay(true);
     overlay.querySelector(".go").onclick=function(){ reset(); showStart(); };
   }
 
@@ -865,9 +872,9 @@ function Sim(host, lessonId){
     updateHud();
     raf=requestAnimationFrame(loop);
   }
-  this.destroy=function(){ cancelAnimationFrame(raf); window.removeEventListener("keydown",kd); window.removeEventListener("keyup",ku); window.removeEventListener("resize",resize); };
+  this.destroy=function(){ document.body.classList.remove("sim-overlay-open"); cancelAnimationFrame(raf); window.removeEventListener("keydown",kd); window.removeEventListener("keyup",ku); window.removeEventListener("resize",resize); };
   this.state=function(){ return st; };
-  this.dbg={ step:function(dt){ if(!st.paused&&!st.ended){ step(dt); stepPeds(dt);} }, lane:laneChange, mirrors:mirrors, ind:toggleInd, overlay:overlay };
+  this.dbg={ step:function(dt){ if(!st.paused&&!st.ended){ step(dt); stepPeds(dt);} }, lane:laneChange, mirrors:mirrors, ind:toggleInd, overlay:overlay, decide:decide, state:function(){return st;} };
   reset(); resize(); showStart();
   raf=requestAnimationFrame(loop);
 }

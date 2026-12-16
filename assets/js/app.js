@@ -174,7 +174,7 @@ function render(){
   if(h[0]==="print") return ACT.viewPrint(app, +h[1]);
   if(h[0]==="log") return ACT.viewLog(app, crumbs);
   if(h[0]==="lesson") return viewLesson(+h[1], h[2]||"content");
-  if(h[0]==="book") return viewBook(h[1]?+h[1]:0);
+  if(h[0]==="book") return viewBook(h[1]?(h[1].charAt(0)==="p"?h[1]:+h[1]):0);
   if(h[0]==="games") return viewGames();
   if(h[0]==="about") return viewAbout();
   return viewHome();
@@ -185,16 +185,16 @@ function viewHome(){
   app.innerHTML =
   '<section class="hero"><div class="hero-in">'+
     '<div class="hero-txt"><div class="sign"><span class="kicker">'+BOOK.course+'</span><h1>'+BOOK.title+'</h1></div>'+
-    '<span class="pill">«كتاب تفاعلي: جميع دروس الكتاب – 3 وحدات»</span>'+
+    '<span class="pill">«كتاب تفاعلي: دروس الكتاب الأربعة عشر – 3 وحدات»</span>'+
     '<p class="course">'+BOOK.edition+'</p>'+
-    '<p class="lead">جميع دروس الكتاب بمحتواها الأصلي، مع صفحات الكتاب، و<b>محاكاة قيادة عملية</b> في دروس القيادة، وخريطة أو مخطط تفاعلي، ولعبة ذاكرة ولعبة تصنيف، وورقة عمل للطباعة لكل درس. يعمل بالكامل بدون إنترنت.</p>'+
+    '<p class="lead">نصوص دروس الكتاب الأربعة عشر (معروضة في 17 صفحة درس)، مع صفحات الكتاب كاملة (ومنها أسئلة تقويم الوحدات والمراجع ص 109)، و<b>محاكاة قيادة عملية</b> في دروس القيادة، وخريطة أو مخطط تفاعلي، ولعبة ذاكرة ولعبة تصنيف، وورقة عمل للطباعة لكل درس. يعمل بدون إنترنت من الفلاشة، وبعد أول فتح من الموقع.</p>'+
     '<div class="hero-btns"><a class="btn pri" href="#/lesson/'+LESSONS[0].id+'">ابدأ الرحلة</a><a class="btn" href="#/book">تصفح الكتاب</a><a class="btn" href="#/games">مركز الألعاب</a></div>'+
-    '<div class="hero-stats" aria-label="إحصائيات الكتاب"><span><b>'+ar(LESSONS.length)+'</b> درسًا</span><span><b>'+ar(UNITS.length)+'</b> وحدات</span><span><b>'+ar(LESSONS.reduce(function(n,l){return n+(l.quiz?l.quiz.length:0);},0))+'</b> سؤال اختيارات</span></div>'+
+    '<div class="hero-stats" aria-label="إحصائيات الكتاب"><span><b>'+ar(LESSONS.length)+'</b> صفحة درس</span><span><b>'+ar(UNITS.length)+'</b> وحدات</span><span><b>'+ar(LESSONS.reduce(function(n,l){return n+(l.quiz?l.quiz.length:0);},0))+'</b> سؤال اختيارات من إعداد الموقع</span></div>'+
     '<div class="progress-card"><div><b>تقدم الفصل</b><small>دروس لها نشاط مسجل في سجل الفصل على هذا الجهاز</small></div><strong>'+ar(classProgress())+' من '+ar(LESSONS.length)+'</strong><span class="progress-track"><i style="width:'+(LESSONS.length?classProgress()/LESSONS.length*100:0)+'%"></i></span></div></div>'+
     '<figure class="hero-media"><div class="hero-photo-wrap"><img class="hero-photo" src="'+ART.hero+'" alt="رسمة توضيحية لطريق في مدينة الكويت"><img class="cover-mini" src="assets/img/cover.jpg" alt="غلاف كتاب الثقافة المرورية"></div><figcaption class="cap">رسمة توضيحية</figcaption></figure>'+
   '</div></section>'+
   '<section class="wrap"><h2 class="sec-t"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span> الدروس</h2>'+
-  UNITS.map(function(u){ var ls=LESSONS.filter(function(l){return (l.unit||1)===u.n;}); return '<h3 class="unit-h"><span>'+u.title+'</span><small>'+bdi(u.range)+' | '+ar(ls.length)+' دروس</small></h3><div class="cards roadmap">'+
+  UNITS.map(function(u){ var ls=LESSONS.filter(function(l){return (l.unit||1)===u.n;}); return '<h3 class="unit-h"><span>'+u.title+'</span><small>'+bdi(u.range)+' | '+ar(ls.length)+' دروس'+(u.evp?' | <a href="#/book/p'+u.evp+'">أسئلة تقويم الوحدة ('+bdi(u.ev)+')</a>':'')+'</small></h3><div class="cards roadmap">'+
   ls.map(function(l,li){ return '<a class="lcard station '+(LSKIN[l.id]||"g")+'" data-station="'+ar(li+1)+'" href="#/lesson/'+l.id+'" style="--c:'+l.color+'"><div class="lc-art"><img loading="lazy" src="'+artSrc(l.id)+'" alt=""></div><div class="signhead"><span class="code">الدرس '+bdi(l.code)+'</span><h3>'+l.title+'</h3></div><div class="lc-b"><p>'+l.sub+'</p><span class="range code">'+bdi(l.range)+'</span><span class="sim-tag">'+(l.sim?'محاكاة: '+l.simTitle:'مخطط تفاعلي وألعاب وورقة عمل')+'</span><span class="station-cta">ابدأ الدرس ←</span></div></a>'; }).join("")+'</div>'; }).join("")+
   '<div class="tiles">'+
     '<a class="tile" href="#/book"><div class="t-ic"><svg viewBox="0 0 100 100"><path d="M50 24 C38 16 22 16 10 20 V82 C22 78 38 78 50 86 C62 78 78 78 90 82 V20 C78 16 62 16 50 24Z" fill="#1565c0"/><path d="M50 24 V86" stroke="#fff" stroke-width="4"/></svg></div><h3>متصفح الكتاب</h3><p>صفحات جميع الدروس كما في الكتاب المطبوع.</p></a>'+
@@ -301,7 +301,7 @@ function viewBook(f){
   /* الكتاب كاملًا من الغلاف إلى الغلاف (صفحات الملف 1 … 132)، مع ربط كل صفحة بدرسها إن وُجد */
   var pages=[];
   for(var q=1;q<=BOOK_PDF_LAST;q++){ var own=null; LESSONS.forEach(function(L){ if(!own && L.bookPages.indexOf(q)>=0) own=L; }); pages.push(own?{pdf:q,lesson:own}:{pdf:q}); }
-  var start=0; if(f){ for(var k=0;k<pages.length;k++){ if(pages[k].lesson && pages[k].lesson.id===f){ start=k; break; } } }
+  var start=0; if(typeof f==="string"){ var pp=+f.slice(1); for(var k2=0;k2<pages.length;k2++){ if(pages[k2].pdf===pp){ start=k2; break; } } f=0; } if(f){ for(var k=0;k<pages.length;k++){ if(pages[k].lesson && pages[k].lesson.id===f){ start=k; break; } } }
   app.innerHTML=crumbs('<span>›</span><span>متصفح الكتاب</span>')+'<div class="wrap"><h1 class="pg-t">متصفح الكتاب</h1><div class="chips">'+
     '<a class="chip'+(!f?' on':'')+'" href="#/book">الكل</a>'+LESSONS.map(function(L){ return '<a class="chip'+(f===L.id?' on':'')+'" href="#/book/'+L.id+'" style="--c:'+L.color+'">'+bdi(L.code)+' '+L.title+'</a>'; }).join("")+'</div><div id="viewer"></div></div>';
   Viewer($("#viewer"), pages, start);
@@ -358,7 +358,7 @@ function viewGames(){
   LESSONS.map(function(L){ return '<a class="gcard" href="#/lesson/'+L.id+'/quiz" style="--c:'+L.color+'"><div class="ic">'+IC(L)+'</div><h3>اختبار: '+L.title+'</h3><p>'+ar(L.quiz.length)+' أسئلة من محتوى الكتاب.</p></a>'; }).join("")+'</div></div>';
 }
 function aboutHTML(){
-  return '<div class="about-grid"><div class="about-card"><h3>عن نسخة الكتاب التفاعلي</h3><img src="assets/img/logo.png" alt="شعار المدرسة" class="logo"><ul><li>وزارة التربية</li><li>منطقة حولي التعليمية</li><li>«ثانوية سلوى - نظام المسارات»</li><li><b>تصميم وإعداد: أ. بروج شعيب · المديرة: أ. شريفة عبدالعزيز سعود الصقر · المديرات المساعدات: أ. إيمان عبدالوهاب جاسم عبدالله / أ. معالي عواد حربي الحيص<span class="credit-supervision" hidden></span></b></li></ul><p class="small">يشمل جميع دروس الكتاب (17 درسًا في 3 وحدات)، ويعمل بدون إنترنت من فلاش USB أو من جهاز السبورة مباشرة (افتح index.html بالمتصفح Edge).</p></div>'+
+  return '<div class="about-grid"><div class="about-card"><h3>عن نسخة الكتاب التفاعلي</h3><img src="assets/img/logo.png" alt="شعار المدرسة" class="logo"><ul><li>وزارة التربية</li><li>منطقة حولي التعليمية</li><li>«ثانوية سلوى - نظام المسارات»</li><li><b>إعداد: أ. بروج م. شعيب · المديرة: أ. شريفة عبدالعزيز سعود الصقر · المديرات المساعدات: أ. إيمان عبدالوهاب جاسم عبدالله / أ. معالي عواد حربي الحيص<span class="credit-supervision" hidden></span></b></li></ul><p class="small">يشمل دروس الكتاب الأربعة عشر في 3 وحدات (17 صفحة درس)، و<a href="plan.html">خطة توزيع المنهج</a>، و<a href="#/book/p131">المراجع (ص 109)</a>، ويعمل بدون إنترنت من فلاش USB أو من جهاز السبورة مباشرة (افتح index.html بالمتصفح Edge).</p></div>'+
   '<div class="about-card"><h3>عن الكتاب</h3><p><b>'+BOOK.title+'</b> — '+BOOK.course+'<br>'+BOOK.edition+'</p><p class="lbl">تأليف:</p><ul>'+BOOK.authors.map(function(a){return '<li>'+a+'</li>';}).join("")+'</ul><p class="small">حقوق التأليف والطبع والنشر محفوظة لوزارة التربية – الإدارة العامة للتوجيه والبحوث والمناهج. المحتوى وصفحات الكتاب مأخوذة من الكتاب المدرسي لأغراض تعليمية.</p></div></div>'+
   '<div class="about-card sources"><h3>مصادر الصور</h3><p class="small">الرسوم التوضيحية للصفحة الرئيسة ولجميع الدروس، ورسومات المركبات والمشاة في المحاكاة، أُعدّت خصيصًا لهذه النسخة التعليمية. الصور الفوتوغرافية للطرق والعلامات (في بعض الدروس تحت عنوان «من شوارع الكويت») من ويكيميديا كومنز، برخص حرة.</p><ul>'+
   '<li>علامات إرشادية على طريق سريع في مدينة الكويت — EnGxBaDeR — CC BY-SA 4.0<span class="src-url">https://commons.wikimedia.org/wiki/File:Roads_signs_in_Kuwait_City.jpg</span></li>'+
@@ -371,9 +371,9 @@ function aboutHTML(){
 }
 function viewAbout(){ app.innerHTML=crumbs('<span>›</span><span>عن نسخة الكتاب التفاعلي</span>')+'<div class="wrap"><h1 class="pg-t">عن نسخة الكتاب التفاعلي</h1>'+aboutHTML()+'</div>'; }
 
-var FOOTFULL='<div class="wrap foot-in"><img src="assets/img/logo.png" alt="" class="flogo"><div><b>عن نسخة الكتاب التفاعلي:</b> وزارة التربية – منطقة حولي التعليمية – «ثانوية سلوى - نظام المسارات» – تصميم وإعداد: أ. بروج شعيب · المديرة: أ. شريفة عبدالعزيز سعود الصقر · المديرات المساعدات: أ. إيمان عبدالوهاب جاسم عبدالله / أ. معالي عواد حربي الحيص<span class="credit-supervision" hidden></span><br><b>عن الكتاب:</b> '+BOOK.title+' ('+BOOK.course+') – تأليف: '+BOOK.authors.join("، ")+'</div></div>';
+var FOOTFULL='<div class="wrap foot-in"><img src="assets/img/logo.png" alt="" class="flogo"><div><b>عن نسخة الكتاب التفاعلي:</b> وزارة التربية – منطقة حولي التعليمية – «ثانوية سلوى - نظام المسارات» – إعداد: أ. بروج م. شعيب · المديرة: أ. شريفة عبدالعزيز سعود الصقر · المديرات المساعدات: أ. إيمان عبدالوهاب جاسم عبدالله / أ. معالي عواد حربي الحيص<span class="credit-supervision" hidden></span><br><b>عن الكتاب:</b> '+BOOK.title+' ('+BOOK.course+') – تأليف: '+BOOK.authors.join("، ")+'</div></div>';
 var DISCLAIMER='<p class="salwa-disclaimer" dir="rtl" lang="ar">تنويه: هذا الموقع مكتبة تفاعلية مساندة للتعلم، ولا يحل محل الكتب الدراسية الأساسية ولا مكتبة الوزارة الرسمية. المرجع المعتمد للمحتوى والمنهج هو الكتاب المدرسي ومنصات الوزارة الرسمية.</p>';
-function setFoot(){var h=(location.hash||"#/").slice(2).split("/")[0];$("#foot").innerHTML=((h===""||h==="about")?FOOTFULL:'<div class="wrap foot-in slim"><img src="assets/img/logo.png" alt="" class="flogo"><span>نظام المسارات</span><span>تصميم وإعداد: أ. بروج شعيب · المديرة: أ. شريفة عبدالعزيز سعود الصقر · المديرات المساعدات: أ. إيمان عبدالوهاب جاسم عبدالله / أ. معالي عواد حربي الحيص</span><span class="credit-supervision" hidden></span></div>')+DISCLAIMER;}
+function setFoot(){var h=(location.hash||"#/").slice(2).split("/")[0];$("#foot").innerHTML=((h===""||h==="about")?FOOTFULL:'<div class="wrap foot-in slim"><img src="assets/img/logo.png" alt="" class="flogo"><span>نظام المسارات</span><span>إعداد: أ. بروج م. شعيب · المديرة: أ. شريفة عبدالعزيز سعود الصقر · المديرات المساعدات: أ. إيمان عبدالوهاب جاسم عبدالله / أ. معالي عواد حربي الحيص</span><span class="credit-supervision" hidden></span></div>')+DISCLAIMER;}
 setFoot();
 window.signSVG=signSVG; window.TRF={ar:ar, shuffle:shuffle, lessonById:lessonById, ICONS:ICONS, render:render};
 render();

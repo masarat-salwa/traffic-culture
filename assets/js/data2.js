@@ -460,7 +460,7 @@ all.forEach(function(l){ if(!l.unit) l.unit=UNIT[l.id]||1; if(l.sim===undefined)
 all.sort(function(a,b){ return a.order-b.order; });
 LESSONS.length=0; all.forEach(function(l){ LESSONS.push(l); });
 window.UNITS=[
-  {n:1, title:"الوحدة الأولى: السلامة المرورية", range:"ص 1 – 37"},
-  {n:2, title:"الوحدة الثانية: الوعي القانوني", range:"ص 39 – 52"},
-  {n:3, title:"الوحدة الثالثة: تكنولوجيا السيارات", range:"ص 56 – 107"}];
+  {n:1, title:"الوحدة الأولى: السلامة المرورية", range:"ص 1 – 37", ev:"ص 35 – 37", evp:53},
+  {n:2, title:"الوحدة الثانية: الوعي القانوني", range:"ص 38 – 52", ev:"ص 52", evp:72},
+  {n:3, title:"الوحدة الثالثة: تكنولوجيا السيارات", range:"ص 53 – 107", ev:"ص 106 – 107", evp:128}];
 })();

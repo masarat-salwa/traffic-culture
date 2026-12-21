@@ -235,8 +235,9 @@ function sectionHTML(s, L){
 }
 
 function viewLesson(id, tab){
+  if(tab==="video") tab="content";
   var L=lessonById(id); if(!L){ location.hash="#/"; return; }
-  var tabs=[["content","المحتوى"],["pages","صفحات الكتاب"]].concat(L.sim?[["sim","المحاكاة"]]:[]).concat([["map","الخريطة التفاعلية"],["games","الألعاب"],["sheet","ورقة العمل"],["video","مقاطع فيديو"],["quiz",L.game?"اللعبة والاختبار":"الاختبار"]]);
+  var tabs=[["content","المحتوى"],["pages","صفحات الكتاب"]].concat(L.sim?[["sim","المحاكاة"]]:[]).concat([["map","الخريطة التفاعلية"],["games","الألعاب"],["sheet","ورقة العمل"],["quiz",L.game?"اللعبة والاختبار":"الاختبار"]]);
   var ix=lessonIdx(L.id), PV=LESSONS[ix-1], NX=LESSONS[ix+1];
   app.innerHTML = crumbs('<span>›</span><span>'+L.title+'</span>')+
   '<header class="lhead" style="--c:'+L.color+'"><div class="ic">'+IC(L)+'</div><div><span class="code">('+L.code+') | '+L.range+'</span><h1>'+L.title+'</h1><p>'+L.sub+'</p></div><a class="btn pri ws-btn" href="#/print/'+L.id+'" target="_blank" rel="noopener">🖨 ورقة عمل</a></header>'+
